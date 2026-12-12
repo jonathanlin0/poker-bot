@@ -220,7 +220,7 @@ int main(int argc, char* argv[]) {
 
     // Leaderboard data
     CROW_ROUTE(app, "/leaderboard.json")([] {
-        auto players = get_all_player_stats();
+        auto players = get_leaderboard_stats();
         crow::json::wvalue resp;
         for (size_t i = 0; i < players.size(); i++) {
             resp["players"][i]["username"] = players[i].username;

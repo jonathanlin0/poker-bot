@@ -27,7 +27,6 @@ struct PlayerStats {
     int hands;
     float profit;
 };
-// Returns all player stats
-std::vector<PlayerStats> get_all_player_stats();
+std::vector<PlayerStats> get_leaderboard_stats();
 
 #endif // SERVER_DB_UTIL_HPP

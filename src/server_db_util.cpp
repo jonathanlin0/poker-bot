@@ -2,8 +2,11 @@
 #include "../include/config.hpp"
 #include "../include/poker_game_util.hpp"
 #include "../include/util.hpp"
+#include <map>
+#include <regex>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 using std::array;
 using std::optional;
@@ -13,6 +16,11 @@ using std::vector;
 
 sqlite3* db = nullptr;
 
+const std::pair<string, std::regex> LEADERBOARD_USERNAME_RULES[] = {
+    {"marco", std::regex("marco[0-9]+")},
+    {"jlin",  std::regex("jlin[0-9]+")},
+    {"jason", std::regex("jason[0-9]+")},
+};
 
 void init_db() {
     const char* sql = R"(
@@ -228,18 +236,35 @@ float get_total_profit(int player_id) {
     return total;
 }
 
-vector<PlayerStats> get_all_player_stats() {
-    vector<PlayerStats> stats;
+static string leaderboard_username(const string& username) {
+    for (const auto& [display_name, pattern] : LEADERBOARD_USERNAME_RULES) {
+        if (std::regex_match(username, pattern)) { return display_name; }
+    }
+    return username;
+}
+
+vector<PlayerStats> get_leaderboard_stats() {
+    struct Totals {
+        int hands = 0;
+        float profit = 0.0f;
+    };
+    std::map<string, Totals> totals;
     sqlite3_stmt* stmt;
-    sqlite3_prepare_v2(db, "SELECT id, username FROM players ORDER BY username", -1, &stmt, nullptr);
+    sqlite3_prepare_v2(db, "SELECT id, username FROM players", -1, &stmt, nullptr);
 
     while (sqlite3_step(stmt) == SQLITE_ROW) {
         int player_id = sqlite3_column_int(stmt, 0);
         string username = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 1));
-        int hands = get_hand_count(player_id);
-        float profit = get_total_profit(player_id);
-        stats.push_back(PlayerStats{username, hands, profit});
+        auto& total = totals[leaderboard_username(username)];
+        total.hands += get_hand_count(player_id);
+        total.profit += get_total_profit(player_id);
     }
     sqlite3_finalize(stmt);
+
+    vector<PlayerStats> stats;
+    stats.reserve(totals.size());
+    for (const auto& [username, total] : totals) {
+        stats.push_back({username, total.hands, total.profit});
+    }
     return stats;
 }
