@@ -2,7 +2,9 @@
 #include "../include/config.hpp"
 #include "../include/poker_game_util.hpp"
 #include "../include/util.hpp"
-#include <map>
+#include "crow/json.h"
+#include <cmath>
+#include <filesystem>
 #include <regex>
 #include <stdexcept>
 #include <string>
@@ -13,6 +15,7 @@ using std::optional;
 using std::runtime_error;
 using std::string;
 using std::vector;
+using crow::json::type;
 
 sqlite3* db = nullptr;
 
@@ -243,23 +246,81 @@ static string leaderboard_username(const string& username) {
     return username;
 }
 
-vector<PlayerStats> get_leaderboard_stats() {
-    struct Totals {
-        int hands = 0;
-        float profit = 0.0f;
-    };
-    std::map<string, Totals> totals;
+static void check_if_legacy_json_is_well_formed(const crow::json::rvalue& hands, const string& path) {
+    if (!hands || hands.t() != type::List) {
+        throw runtime_error("Expected a JSON array of legacy hands in " + path);
+    }
+
+    for (size_t i = 0; i < hands.size(); ++i) {
+        const auto& hand = hands[i];
+        const string hand_path = path + "[" + std::to_string(i) + "]";
+        if (hand.t() != type::Object) {
+            throw runtime_error(hand_path + " must be a JSON object");
+        }
+        if (!hand.has("username")) {
+            throw runtime_error(hand_path + " is missing username");
+        }
+        if (hand["username"].t() != type::String) {
+            throw runtime_error(hand_path + ".username must be a string");
+        }
+        const string username = hand["username"].s();
+        if (username.empty()) {
+            throw runtime_error(hand_path + ".username must be nonempty");
+        }
+
+        if (!hand.has("user_profit")) {
+            throw runtime_error(hand_path + " is missing user_profit");
+        }
+        if (hand["user_profit"].t() != type::Number) {
+            throw runtime_error(hand_path + ".user_profit must be a number in BB");
+        }
+        if (!std::isfinite(hand["user_profit"].d())) {
+            throw runtime_error(hand_path + ".user_profit must be finite");
+        }
+    }
+}
+
+static TotalsIncludingLegacyHandsByUsername load_legacy_leaderboard_totals(const string& path) {
+    if (!std::filesystem::exists(path)) { return {}; }
+    const auto hands = crow::json::load(read_file(path));
+    check_if_legacy_json_is_well_formed(hands, path);
+
+    TotalsIncludingLegacyHandsByUsername totals;
+    for (const auto& hand : hands) {
+        const string username = hand["username"].s();
+        const double profit = hand["user_profit"].d();
+        auto& total = totals[username];
+        ++total.hands;
+        total.profit += profit;
+    }
+    return totals;
+}
+
+vector<PlayerStats> get_leaderboard_stats(const string& legacy_hands_path) {
+    TotalsIncludingLegacyHandsByUsername account_totals;
     sqlite3_stmt* stmt;
     sqlite3_prepare_v2(db, "SELECT id, username FROM players", -1, &stmt, nullptr);
 
     while (sqlite3_step(stmt) == SQLITE_ROW) {
         int player_id = sqlite3_column_int(stmt, 0);
         string username = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 1));
-        auto& total = totals[leaderboard_username(username)];
-        total.hands += get_hand_count(player_id);
-        total.profit += get_total_profit(player_id);
+        account_totals[username] = {get_hand_count(player_id), get_total_profit(player_id)};
     }
     sqlite3_finalize(stmt);
+
+    static const auto legacy_totals = load_legacy_leaderboard_totals(legacy_hands_path);
+    for (const auto& [username, legacy] : legacy_totals) {
+        auto& account = account_totals[username];
+        account.hands += legacy.hands;
+        account.profit += legacy.profit;
+    }
+
+    TotalsIncludingLegacyHandsByUsername totals;
+    for (const auto& [username, account] : account_totals) {
+        auto& display = totals[leaderboard_username(username)];
+        display.hands += account.hands;
+        display.profit += account.profit;
+    }
 
     vector<PlayerStats> stats;
     stats.reserve(totals.size());

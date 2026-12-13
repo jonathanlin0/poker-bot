@@ -73,11 +73,12 @@
                 const botProfitClass = p.profit <= 0 ? 'leaderboard-positive' : 'leaderboard-negative';
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
-                    <td>${p.username}</td>
+                    <td></td>
                     <td>${p.hands}</td>
                     <td class="${profitClass}">${p.profit.toFixed(1)} (${perHand}/hand)</td>
                     <td class="${botProfitClass}">${(-p.profit).toFixed(1)} (${botPerHand}/hand)</td>
                 `;
+                tr.cells[0].textContent = p.username; // Render usernames as text to prevent HTML injection.
                 tbody.appendChild(tr);
             });
 

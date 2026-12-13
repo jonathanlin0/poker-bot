@@ -40,6 +40,7 @@ namespace filesystem = std::filesystem;
 
 
 const string DB_PATH = "data/poker_data.sqlite3";
+const string LEGACY_HANDS_PATH = "data/legacy_hands.json";
 const string STATIC_DIR = "frontend";
 const int PORT = 9001;
 const int NUM_SERVER_THREADS = 5;
@@ -220,7 +221,7 @@ int main(int argc, char* argv[]) {
 
     // Leaderboard data
     CROW_ROUTE(app, "/leaderboard.json")([] {
-        auto players = get_leaderboard_stats();
+        auto players = get_leaderboard_stats(LEGACY_HANDS_PATH);
         crow::json::wvalue resp;
         for (size_t i = 0; i < players.size(); i++) {
             resp["players"][i]["username"] = players[i].username;

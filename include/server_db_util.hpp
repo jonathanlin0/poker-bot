@@ -2,6 +2,7 @@
 #define SERVER_DB_UTIL_HPP
 
 #include <sqlite3.h>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -25,8 +26,16 @@ float get_total_profit(int player_id);
 struct PlayerStats {
     std::string username;
     int hands;
-    float profit;
+    double profit;
 };
-std::vector<PlayerStats> get_leaderboard_stats();
+
+struct TotalsIncludingLegacyHands {
+    int hands = 0;
+    double profit = 0.0;
+};
+using TotalsIncludingLegacyHandsByUsername = std::map<std::string, TotalsIncludingLegacyHands>;
+
+// The server uses one legacy export path for its lifetime.
+std::vector<PlayerStats> get_leaderboard_stats(const std::string& legacy_hands_path);
 
 #endif // SERVER_DB_UTIL_HPP
