@@ -5,6 +5,7 @@
 #include "crow/json.h"
 #include <cmath>
 #include <filesystem>
+#include <iostream>
 #include <regex>
 #include <stdexcept>
 #include <string>
@@ -281,7 +282,10 @@ static void check_if_legacy_json_is_well_formed(const crow::json::rvalue& hands,
 }
 
 static TotalsIncludingLegacyHandsByUsername load_legacy_leaderboard_totals(const string& path) {
-    if (!std::filesystem::exists(path)) { return {}; }
+    if (!std::filesystem::exists(path)) {
+        std::cout << "Legacy leaderboard export missing at " << std::filesystem::absolute(path) << std::endl;
+        return {};
+    }
     const auto hands = crow::json::load(read_file(path));
     check_if_legacy_json_is_well_formed(hands, path);
 
