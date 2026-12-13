@@ -175,13 +175,6 @@ h1, h2, h3, h4, h5, h6 {
     border-collapse: collapse;
 }
 
-.leaderboard-table th:first-child,
-.leaderboard-table td:first-child {
-    max-width: 200px;
-    white-space: normal;
-    overflow-wrap: anywhere;
-}
-
 .leaderboard-table th:nth-child(1) {
     width: 34%;
 }
@@ -644,27 +637,6 @@ h1, h2, h3, h4, h5, h6 {
     .leaderboard-table th.sortable {
         padding-right: 18px;
     }
-    /* attempted fix for leaderboard spacing due to long names */
-    .leaderboard-table th,
-    .leaderboard-table td {
-        padding: 6px 6px;
-        box-sizing: border-box;
-        white-space: normal;
-        overflow-wrap: anywhere;
-    }
-    .leaderboard-table th.sortable {
-        padding-right: 18px;
-    }
-    .leaderboard-table th:nth-child(1) {
-        width: 30%;
-    }
-    .leaderboard-table th:nth-child(2) {
-        width: 14%;
-    }
-    .leaderboard-table th:nth-child(3),
-    .leaderboard-table th:nth-child(4) {
-        width: 28%;
-}
     .login-container {
         border: none;
         box-shadow: none;
